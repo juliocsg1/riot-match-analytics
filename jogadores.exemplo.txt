@@ -1,0 +1,6 @@
+﻿# Um Riot ID por linha, no formato Nome#TAG
+# Copie este arquivo para jogadores.txt e coloque os jogadores que quer analisar.
+# jogadores.txt fica fora do Git (ver .gitignore).
+
+Faker#KR1
+Caps#EUW
