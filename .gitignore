@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# NUNCA versionar: contém a RIOT_API_KEY
+.env
+
+# Lista real de jogadores analisados (Riot IDs de pessoas reais).
+# O repositório traz apenas jogadores.exemplo.txt.
+jogadores.txt
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
