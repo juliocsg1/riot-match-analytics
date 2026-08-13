@@ -126,6 +126,15 @@ segunda rodada de chamadas.
 Partidas sem timeline disponível ficam fora do denominador do percentual de ouro, em vez de
 contarem como "sem vantagem".
 
+**Partidas curtas são descartadas.** Se o jogo acabou antes do minuto pedido — rendição
+cedo, remake — o frame mais próximo seria o do minuto 8 ou 12. Usá-lo como se fosse o do
+minuto 15 misturaria dado de início de jogo na estatística, então há uma tolerância de
+60 segundos: fora disso, a partida entra no total mas não no cálculo de ouro.
+
+**Sem contagem dupla.** Dois jogadores da sua lista podem ter jogado a mesma partida. O
+par `(match_id, teamId)` é registrado a cada contagem, então a mesma bot lane não entra
+duas vezes no resultado.
+
 ## Privacidade
 
 `jogadores.txt` contém Riot IDs de pessoas reais e está no `.gitignore`. O repositório traz

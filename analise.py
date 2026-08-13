@@ -58,9 +58,26 @@ def identificar_botlane(participantes, time_jogador):
     return lane
 
 
+# Quanto o frame encontrado pode se afastar do minuto pedido antes de ser
+# descartado. Os frames da timeline vêm de minuto em minuto, então 60s de
+# folga aceita o frame vizinho e recusa partidas que acabaram antes.
+TOLERANCIA_MS = 60 * 1000
+
+
 def frame_mais_proximo(frames, minuto):
+    """Frame mais próximo do minuto pedido, ou None se a partida acabou antes.
+
+    Sem o limite de tolerância, uma partida encerrada aos 8 minutos devolveria
+    o frame dos 8 como se fosse o dos 15, misturando dado de início de jogo
+    na estatística.
+    """
     alvo_ms = minuto * 60 * 1000
-    return min(frames, key=lambda f: abs(f["timestamp"] - alvo_ms), default=None)
+    frame = min(frames, key=lambda f: abs(f["timestamp"] - alvo_ms), default=None)
+
+    if frame is None or abs(frame["timestamp"] - alvo_ms) > TOLERANCIA_MS:
+        return None
+
+    return frame
 
 
 def vantagem_de_ouro(timeline, id_adc_aliado, id_adc_inimigo, minuto=15):
@@ -87,8 +104,12 @@ def vantagem_de_ouro(timeline, id_adc_aliado, id_adc_inimigo, minuto=15):
 
 
 def analisar_partida(cliente, match_id, puuid, sup, adc_inimigo, sup_inimigo, minuto):
-    """Retorna (adc_aliado, ganhou, vantagem_ouro) se a partida bate com o
-    confronto procurado; None caso contrário."""
+    """Retorna (chave, adc_aliado, ganhou, vantagem_ouro) se a partida bate com
+    o confronto procurado; None caso contrário.
+
+    `chave` é o par (match_id, teamId) e serve para não contar a mesma bot lane
+    duas vezes quando dois jogadores da lista jogaram a mesma partida.
+    """
     match = cliente.get_match(match_id)
     if not match or "info" not in match:
         return None
@@ -122,10 +143,12 @@ def analisar_partida(cliente, match_id, puuid, sup, adc_inimigo, sup_inimigo, mi
             minuto,
         )
 
-    return lane["adc_aliado"]["championName"], jogador["win"], ouro
+    chave = (match_id, jogador["teamId"])
+    return chave, lane["adc_aliado"]["championName"], jogador["win"], ouro
 
 
-def analisar_jogador(cliente, nome, tag, sup, adc_inimigo, sup_inimigo, minuto, workers):
+def analisar_jogador(cliente, nome, tag, sup, adc_inimigo, sup_inimigo,
+                     minuto, workers, ja_contadas):
     resultados = defaultdict(lambda: {"vitorias": 0, "jogos": 0, "ouro_positivo": 0, "sem_timeline": 0})
 
     try:
@@ -161,7 +184,13 @@ def analisar_jogador(cliente, nome, tag, sup, adc_inimigo, sup_inimigo, minuto, 
             if not resultado:
                 continue
 
-            adc, ganhou, ouro = resultado
+            chave, adc, ganhou, ouro = resultado
+
+            # A mesma bot lane pode aparecer para mais de um jogador da lista
+            if chave in ja_contadas:
+                continue
+            ja_contadas.add(chave)
+
             resultados[adc]["jogos"] += 1
             if ganhou:
                 resultados[adc]["vitorias"] += 1
@@ -243,11 +272,12 @@ def main():
 
     inicio = time.time()
     todos = []
+    ja_contadas = set()  # (match_id, teamId) já somados, para não duplicar
     for nome, tag in jogadores:
         print(f"Analisando {nome}#{tag}...")
         todos.append(analisar_jogador(cliente, nome, tag, args.sup,
                                       args.adc_inimigo, args.sup_inimigo,
-                                      args.minuto, args.workers))
+                                      args.minuto, args.workers, ja_contadas))
 
     imprimir_relatorio(somar(todos), args.minuto, args.min_jogos)
     print(f"\nTempo total: {time.time() - inicio:.1f}s")
